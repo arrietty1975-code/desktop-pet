@@ -70,6 +70,7 @@ jobs:
         env:
           PYTHONUTF8: "1"
           PYTHONIOENCODING: "utf-8"
+          zip: ${{ matrix.zip }}
         run: |
           python -c "
           import zipfile, glob, sys, os
@@ -85,8 +86,6 @@ jobs:
                       z.write(full, arc)
           print('OK: zip written to', zpath)
           "
-        env:
-          zip: ${{ matrix.zip }}
 
       - name: 上传产物
         uses: actions/upload-artifact@v4
