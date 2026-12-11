@@ -65,25 +65,44 @@ jobs:
         run: |
           python -m PyInstaller --noconfirm --clean --windowed --name "桌面小猫" --add-data "pet_res;pet_res" --icon app.ico main.py
 
-      # 用 python 内置 zipfile 压缩（避免中文名 & 平台差异问题）
-      - name: 压缩产物
+      # 用 python 内置 zipfile 压缩各平台产物（mac=app bundle；win=程序目录）
+      - name: 压缩产物 (macOS)
+        if: runner.os == 'macOS'
         env:
           PYTHONUTF8: "1"
           PYTHONIOENCODING: "utf-8"
-          zip: ${{ matrix.zip }}
+          zip: 桌面小猫-mac.zip
         shell: python
         run: |
           import zipfile, sys, os
           dist = 'dist'
-          candidates = []
-          for name in os.listdir(dist):
-              if name.endswith('.app') or name.endswith('.exe'):
-                  candidates.append(os.path.join(dist, name))
-          print('found:', candidates)
-          if not candidates:
-              print('ERROR: no app/exe in dist; contents=', os.listdir(dist))
+          src = os.path.join(dist, '桌面小猫.app')
+          if not os.path.exists(src):
+              print('ERROR: not found:', src, 'dir=', os.listdir(dist))
               sys.exit(1)
-          src = candidates[0]
+          zpath = os.path.join(dist, os.environ['zip'])
+          with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_STORED) as z:
+              for root, dirs, files in os.walk(src):
+                  for f in files:
+                      full = os.path.join(root, f)
+                      arc = os.path.relpath(full, dist)
+                      z.write(full, arc)
+          print('OK:', zpath)
+
+      - name: 压缩产物 (Windows)
+        if: runner.os == 'Windows'
+        env:
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: "utf-8"
+          zip: 桌面小猫-win.zip
+        shell: python
+        run: |
+          import zipfile, sys, os
+          dist = 'dist'
+          src = os.path.join(dist, '桌面小猫')
+          if not os.path.exists(src):
+              print('ERROR: not found:', src, 'dir=', os.listdir(dist))
+              sys.exit(1)
           zpath = os.path.join(dist, os.environ['zip'])
           with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_STORED) as z:
               for root, dirs, files in os.walk(src):
