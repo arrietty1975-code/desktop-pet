@@ -67,22 +67,26 @@ jobs:
 
       # 用 python 内置 zipfile 压缩（避免中文名 & 平台差异问题）
       - name: 压缩产物
+        env:
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: "utf-8"
         run: |
           python -c "
-          import zipfile, glob, sys
+          import zipfile, glob, sys, os
           src = glob.glob('dist/桌面小猫.app') or glob.glob('dist/桌面小猫.exe')
           if not src:
-              print('未找到产物 dist 下的应用或exe'); sys.exit(1)
-          zpath = 'dist/${{ matrix.zip }}'
+              print('ERROR: no output found in dist'); sys.exit(1)
+          zpath = 'dist/' + os.environ['zip']
           with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_STORED) as z:
-              import os
               for root, dirs, files in os.walk(src[0]):
                   for f in files:
                       full = os.path.join(root, f)
                       arc = os.path.relpath(full, os.path.dirname(src[0]))
                       z.write(full, arc)
-          print('压缩完成:', zpath)
+          print('OK: zip written to', zpath)
           "
+        env:
+          zip: ${{ matrix.zip }}
 
       - name: 上传产物
         uses: actions/upload-artifact@v4
