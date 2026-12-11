@@ -71,21 +71,27 @@ jobs:
           PYTHONUTF8: "1"
           PYTHONIOENCODING: "utf-8"
           zip: ${{ matrix.zip }}
+        shell: python
         run: |
-          python -c "
-          import zipfile, glob, sys, os
-          src = glob.glob('dist/桌面小猫.app') or glob.glob('dist/桌面小猫.exe')
-          if not src:
-              print('ERROR: no output found in dist'); sys.exit(1)
-          zpath = 'dist/' + os.environ['zip']
+          import zipfile, sys, os
+          dist = 'dist'
+          candidates = []
+          for name in os.listdir(dist):
+              if name.endswith('.app') or name.endswith('.exe'):
+                  candidates.append(os.path.join(dist, name))
+          print('found:', candidates)
+          if not candidates:
+              print('ERROR: no app/exe in dist; contents=', os.listdir(dist))
+              sys.exit(1)
+          src = candidates[0]
+          zpath = os.path.join(dist, os.environ['zip'])
           with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_STORED) as z:
-              for root, dirs, files in os.walk(src[0]):
+              for root, dirs, files in os.walk(src):
                   for f in files:
                       full = os.path.join(root, f)
-                      arc = os.path.relpath(full, os.path.dirname(src[0]))
+                      arc = os.path.relpath(full, dist)
                       z.write(full, arc)
-          print('OK: zip written to', zpath)
-          "
+          print('OK:', zpath)
 
       - name: 上传产物
         uses: actions/upload-artifact@v4
