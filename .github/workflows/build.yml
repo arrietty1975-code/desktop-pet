@@ -1,7 +1,7 @@
 name: Build 桌面小猫 (Mac + Windows)
 
 on:
-  workflow_dispatch:      # 也可以手动点「Run workflow」重新打
+  workflow_dispatch:
   push:
     branches: [main]
 
@@ -29,22 +29,60 @@ jobs:
       - name: 安装依赖
         run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt
 
+      # 生成各平台可用的图标（mac 需要 icns，win 需要 ico）
+      - name: 生成 macOS 图标 (.icns)
+        if: runner.os == 'macOS'
+        run: |
+          python -c "
+          from PIL import Image
+          img = Image.open('pet_res/skins/skin-xiaoxin.png').convert('RGBA')
+          img = img.resize((512, 512), Image.LANCZOS)
+          img.save('app.icns', format='ICNS', sizes=[(512,512),(256,256),(128,128),(64,64),(32,32),(16,16)])
+          "
+
+      - name: 生成 Windows 图标 (.ico)
+        if: runner.os == 'Windows'
+        run: |
+          python -c "
+          from PIL import Image
+          img = Image.open('pet_res/skins/skin-xiaoxin.png').convert('RGBA')
+          img = img.resize((256, 256), Image.LANCZOS)
+          img.save('app.ico', format='ICO', sizes=[(256,256),(128,128),(64,64),(32,32),(16,16)])
+          "
+
       - name: 打包 (macOS)
         if: runner.os == 'macOS'
         run: |
           python -m PyInstaller --noconfirm --clean --windowed \
             --name "桌面小猫" \
             --add-data "pet_res:pet_res" \
-            --icon pet_res/skins/skin-xiaoxin.png \
+            --icon app.icns \
             main.py
-          cd dist && zip -X -r "${{ matrix.zip }}" "桌面小猫.app"
 
       - name: 打包 (Windows)
         if: runner.os == 'Windows'
         shell: cmd
         run: |
-          python -m PyInstaller --noconfirm --clean --windowed --name "桌面小猫" --add-data "pet_res;pet_res" --icon pet_res\skins\skin-xiaoxin.png main.py
-          powershell Compress-Archive -Path dist\桌面小猫.exe -DestinationPath dist\${{ matrix.zip }}
+          python -m PyInstaller --noconfirm --clean --windowed --name "桌面小猫" --add-data "pet_res;pet_res" --icon app.ico main.py
+
+      # 用 python 内置 zipfile 压缩（避免中文名 & 平台差异问题）
+      - name: 压缩产物
+        run: |
+          python -c "
+          import zipfile, glob, sys
+          src = glob.glob('dist/桌面小猫.app') or glob.glob('dist/桌面小猫.exe')
+          if not src:
+              print('未找到产物 dist 下的应用或exe'); sys.exit(1)
+          zpath = 'dist/${{ matrix.zip }}'
+          with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_STORED) as z:
+              import os
+              for root, dirs, files in os.walk(src[0]):
+                  for f in files:
+                      full = os.path.join(root, f)
+                      arc = os.path.relpath(full, os.path.dirname(src[0]))
+                      z.write(full, arc)
+          print('压缩完成:', zpath)
+          "
 
       - name: 上传产物
         uses: actions/upload-artifact@v4
