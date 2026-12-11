@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+桌面小猫-mac.zip
+桌面小猫-win.zip
+venv/
+.venv/
+.DS_Store

@@ -1,0 +1,54 @@
+name: Build 桌面小猫 (Mac + Windows)
+
+on:
+  workflow_dispatch:      # 也可以手动点「Run workflow」重新打
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: macos-latest
+            output: 桌面小猫.app
+            zip: 桌面小猫-mac.zip
+          - os: windows-latest
+            output: 桌面小猫.exe
+            zip: 桌面小猫-win.zip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 安装依赖
+        run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt
+
+      - name: 打包 (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          python -m PyInstaller --noconfirm --clean --windowed \
+            --name "桌面小猫" \
+            --add-data "pet_res:pet_res" \
+            --icon pet_res/skins/skin-xiaoxin.png \
+            main.py
+          cd dist && zip -X -r "${{ matrix.zip }}" "桌面小猫.app"
+
+      - name: 打包 (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          python -m PyInstaller --noconfirm --clean --windowed --name "桌面小猫" --add-data "pet_res;pet_res" --icon pet_res\skins\skin-xiaoxin.png main.py
+          powershell Compress-Archive -Path dist\桌面小猫.exe -DestinationPath dist\${{ matrix.zip }}
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.zip }}
+          path: dist/${{ matrix.zip }}
+          if-no-files-found: error
